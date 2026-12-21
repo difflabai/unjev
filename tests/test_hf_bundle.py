@@ -321,6 +321,8 @@ def test_resolve_run_dir_hf_repo_and_errors(tmp_path: Path, monkeypatch: pytest.
     assert calls[-1]["repo_id"] == "difflabai/unjev-poc"
     assert calls[-1]["revision"] == "v0.1.0"
     assert "model.pt" in calls[-1]["allow_patterns"]
+    assert "config.json" in calls[-1]["allow_patterns"]
+    assert "config.toml" in calls[-1]["allow_patterns"]
     assert "local_files_only" not in calls[-1]
 
     agent = ArenaAgent.from_run(
@@ -585,15 +587,42 @@ def test_export_hf_bundle_scrubs_paths_and_roundtrips_bit_exact(tmp_path: Path) 
     )
     assert proc_sha.returncode == 0, proc_sha.stderr
     assert (out_dir / "config.toml").is_file()
+    assert (out_dir / "config.json").is_file()
+    assert result["config_json"] == str(out_dir / "config.json")
     assert (out_dir / "eval_summary.json").is_file()
     assert (out_dir / "LICENSE").is_file()
     assert (out_dir / "NOTICE").is_file()
+
+    # Validate emitted config.json structure, values, and parsed hypergan_config
+    cfg_json_text = (out_dir / "config.json").read_text(encoding="utf-8")
+    cfg_json = json.loads(cfg_json_text)
+    assert cfg_json["model_type"] == "unjev-particlegan-moe"
+    assert cfg_json["architectures"] == [
+        "UnjevSmHndlNoNormFullRes610Generator",
+        "UnjevSmHndlNoNormFullRes609Critic",
+    ]
+    assert cfg_json["repo_id"] == "difflabai/unjev-poc"
+    assert cfg_json["step"] == 10
+    assert cfg_json["base_model"] == "Hcompany/Holo-3.1-9B"
+    assert cfg_json["resolution"] == [960, 576]
+    assert cfg_json["action_dim"] == 143
+    assert cfg_json["num_action_types"] == 6
+    assert cfg_json["history_len"] == 4
+    assert cfg_json["weights_file"] == "model.pt"
+    assert cfg_json["params"]["generator"] > 0
+    assert cfg_json["params"]["critic"] > 0
+    assert cfg_json["params"]["prior"] > 0
+    assert cfg_json["params"]["trainable_g_plus_d"] == (
+        cfg_json["params"]["generator"] + cfg_json["params"]["critic"]
+    )
+    assert cfg_json["hypergan_config"]["root"] == "data/unjev/md"
 
     # Exported EMA-only G+D+Prior bundle must omit optimizer/train copies and be strictly smaller
     assert exported_pt.stat().st_size < state_pt.stat().st_size
 
     # Verify zero local mount or /home/ strings anywhere in exported artifacts
     assert exp_mod.find_forbidden_strings((out_dir / "config.toml").read_text(encoding="utf-8")) == []
+    assert exp_mod.find_forbidden_strings(cfg_json_text) == []
     assert exp_mod.find_forbidden_strings((out_dir / "eval_summary.json").read_text(encoding="utf-8")) == []
     raw_loaded = torch.load(exported_pt, map_location="cpu", weights_only=True)
     assert exp_mod.find_forbidden_strings(raw_loaded) == []
@@ -617,3 +646,9 @@ def test_export_hf_bundle_scrubs_paths_and_roundtrips_bit_exact(tmp_path: Path) 
         assert torch.equal(crt_e.state_dict()[k], v)
     for k, v in prior.state_dict().items():
         assert torch.equal(pri_e.state_dict()[k], v)
+
+    # Verify forbidden-path leak scan catches a dirty path injected into config.json
+    dirty_cfg_json = dict(cfg_json, leaked_path="/home/alice/private/ckpt")
+    (out_dir / "config.json").write_text(json.dumps(dirty_cfg_json, indent=2), encoding="utf-8")
+    with pytest.raises(AssertionError, match="config.json"):
+        exp_mod.verify_exported_bundle(exported_dir=out_dir, source_ckpt_path=ckpt_dir)

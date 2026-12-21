@@ -5,7 +5,7 @@ Extracts EMA Generator, EMA Critic (discriminator), and EMA Prior weights + buff
 trained HyperGAN checkpoint (`state.pt`), omits optimizer states, raw non-EMA training weights,
 and cached training batches (~271 MB -> ~86.4 MB), recursively scrubs local workstation mount paths and
 `/home/<user>/` paths from embedded config/metadata, writes `model.pt`, `model.sha256`,
-`config.toml`, `eval_summary.json`, and copies `LICENSE` + `NOTICE`.
+`config.toml`, `config.json`, `eval_summary.json`, and copies `LICENSE` + `NOTICE`.
 
 Usage:
   python scripts/export_hf_bundle.py \
@@ -23,6 +23,7 @@ import math
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ from unjev.arena.agent import (
     inspect_and_load_checkpoint,
     resolve_checkpoint_path,
 )
+from unjev.sm_models.action_codec import SM_ALL_ACTION_TYPES, sm_action_dim
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -360,6 +362,84 @@ def _collect_noca_live_summary(noca_dir: Path | None, run_name: str) -> dict[str
     }
 
 
+def build_model_config_json(
+    *,
+    repo_id: str,
+    step: int,
+    bundle_meta: dict[str, Any],
+    bundle_config: dict[str, Any],
+    generator: torch.nn.Module,
+    prior: torch.nn.Module,
+    prior_params: int,
+    config_toml_text: str | None = None,
+) -> dict[str, Any]:
+    """Assemble a clean, scrubbed `config.json` matching `config.toml` for Hugging Face Hub metadata & tracking."""
+    gen_cls = str(bundle_meta.get("generator_class") or generator.__class__.__name__)
+    crit_cls = bundle_meta.get("critic_class")
+    mem_cls = bundle_meta.get("memory_class")
+    architectures: list[str] = [gen_cls]
+    if bundle_meta.get("has_critic") and crit_cls and crit_cls != "None":
+        architectures.append(str(crit_cls))
+    if bundle_meta.get("has_memory") and mem_cls:
+        architectures.append(str(mem_cls))
+
+    feature_mode = str(bundle_meta.get("feature_mode") or "qkv")
+    resolution = [960, 576] if feature_mode == "qkv" else [640, 384]
+
+    num_action_types = int(getattr(generator, "num_action_types", 5))
+    action_dim = sm_action_dim(num_action_types)
+    history_len = int(getattr(generator, "history_len", 0))
+    num_experts = int(getattr(generator, "num_experts", 0) or 0)
+    model_type = "unjev-particlegan-moe" if num_experts > 0 else "unjev-particlegan"
+
+    gen_params = int(bundle_meta.get("generator_params", 0))
+    crit_params = int(bundle_meta.get("critic_params", 0))
+    mem_params = int(bundle_meta.get("memory_params", 0))
+    params: dict[str, int] = {
+        "generator": gen_params,
+        "critic": crit_params,
+        "trainable_g_plus_d": gen_params + crit_params,
+        "prior": int(prior_params),
+        "total_with_prior": gen_params + crit_params + mem_params + int(prior_params),
+    }
+    if mem_params > 0:
+        params["memory"] = mem_params
+
+    if config_toml_text is not None:
+        hypergan_config: dict[str, Any] = tomllib.loads(config_toml_text)
+    else:
+        hypergan_config = dict(bundle_config) if isinstance(bundle_config, dict) else {}
+
+    cfg: dict[str, Any] = {
+        "model_type": model_type,
+        "architectures": architectures,
+        "repo_id": repo_id,
+        "run_name": bundle_meta.get("run_name"),
+        "step": int(step),
+        "base_model": bundle_meta.get("inferred_model_id"),
+        "feature_mode": feature_mode,
+        "cache_tag": bundle_meta.get("cache_tag"),
+        "resolution": resolution,
+        "action_dim": action_dim,
+        "num_action_types": num_action_types,
+        "action_types": list(SM_ALL_ACTION_TYPES[:num_action_types]),
+        "history_len": history_len,
+        "z_dim": int(getattr(generator, "z_dim", getattr(prior, "z_dim", 128))),
+        "num_particles": int(getattr(prior, "num_particles", 0)),
+        "has_critic": bool(bundle_meta.get("has_critic")),
+        "has_memory": bool(bundle_meta.get("has_memory")),
+        "weights_file": "model.pt",
+        "params": params,
+        "hypergan_config": hypergan_config,
+    }
+    cleaned = scrub_local_paths(cfg)
+    cleaned = json.loads(json.dumps(cleaned, default=str))
+    leaks = find_forbidden_strings(cleaned)
+    if leaks:
+        raise ValueError(f"config.json still contains forbidden local paths: {leaks}")
+    return cleaned
+
+
 def build_eval_summary(
     *,
     run_dir: Path,
@@ -511,13 +591,21 @@ def verify_exported_bundle(
         if res is not None and (not res["bit_exact"] or res["max_abs_diff"] != 0.0):
             raise AssertionError(f"Parity failure on {comp_name}: {res}")
 
-    # Scan model.pt metadata, config.toml, and eval_summary.json for forbidden substrings
+    # Validate config.json parses cleanly as JSON dict and scan all metadata artifacts for leaks
+    cfg_json_path = exported_dir / "config.json"
+    if not cfg_json_path.is_file():
+        raise FileNotFoundError(f"Missing exported config.json: {cfg_json_path}")
+    parsed_cfg_json = json.loads(cfg_json_path.read_text(encoding="utf-8"))
+    if not isinstance(parsed_cfg_json, dict):
+        raise AssertionError(f"Expected JSON object in {cfg_json_path}, got {type(parsed_cfg_json).__name__}")
+
+    # Scan model.pt metadata, config.toml, config.json, and eval_summary.json for forbidden substrings
     raw_bundle = torch.load(model_pt, map_location="cpu", weights_only=True)
     leaks: dict[str, list[str]] = {}
     b_leaks = find_forbidden_strings(raw_bundle)
     if b_leaks:
         leaks["model.pt"] = b_leaks
-    for fname in ("config.toml", "eval_summary.json"):
+    for fname in ("config.toml", "config.json", "eval_summary.json"):
         fp = exported_dir / fname
         if fp.is_file():
             txt = fp.read_text(encoding="utf-8")
@@ -577,14 +665,28 @@ def export_hf_bundle(
     # Scrub and copy config.toml if available
     cfg_src = _find_source_config_toml(run_dir)
     cfg_out: Path | None = None
+    cfg_txt: str | None = None
     if cfg_src is not None and cfg_src.is_file():
         cfg_txt = scrub_text(cfg_src.read_text(encoding="utf-8"))
         cfg_out = out_dir / "config.toml"
         cfg_out.write_text(cfg_txt, encoding="utf-8")
 
     # Inspect exported bundle on CPU to gather exact verified parameter counts & metadata
-    _, prior_mod, _, meta_exp = inspect_and_load_checkpoint(model_pt, torch.device("cpu"))
+    gen_mod, prior_mod, _, meta_exp = inspect_and_load_checkpoint(model_pt, torch.device("cpu"))
     prior_params = int(sum(p.numel() for p in prior_mod.parameters()))
+
+    model_config = build_model_config_json(
+        repo_id=repo_id,
+        step=int(bundle["step"]),
+        bundle_meta=meta_exp,
+        bundle_config=bundle["config"],
+        generator=gen_mod,
+        prior=prior_mod,
+        prior_params=prior_params,
+        config_toml_text=cfg_txt,
+    )
+    cfg_json_out = out_dir / "config.json"
+    cfg_json_out.write_text(json.dumps(model_config, indent=2) + "\n", encoding="utf-8")
 
     eval_summary = build_eval_summary(
         run_dir=run_dir,
@@ -620,6 +722,7 @@ def export_hf_bundle(
         "model_bytes": bundle_bytes,
         "model_sha256": sha256,
         "config_toml": str(cfg_out) if cfg_out is not None else None,
+        "config_json": str(cfg_json_out),
         "eval_summary_json": str(eval_out),
         "copied_legal": copied_legal,
         "step": int(bundle["step"]),

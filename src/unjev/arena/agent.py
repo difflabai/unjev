@@ -88,6 +88,7 @@ def resolve_run_dir(
         "allow_patterns": [
             "model.pt",
             "model.sha256",
+            "config.json",
             "config.toml",
             "manifest.json",
             "eval_summary.json",

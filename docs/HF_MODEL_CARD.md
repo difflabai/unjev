@@ -52,6 +52,7 @@ datasets:
 ### Bundle Contents
 - `model.pt` (`86.4 MB`, `86,430,987 B`) — EMA-only Generator (`11,898,385` params) + Critic D (`7,527,809` params) + Particle Prior (`2,097,152` params) with scrubbed portable config metadata.
 - `model.sha256` — SHA-256 digest for `model.pt`.
+- `config.json` — Scrubbed JSON model & architecture configuration (matching `config.toml`, used for Hub metadata and download stats tracking).
 - `config.toml` — Scrubbed training recipe (`unjev_md_9b_holo_fullres610_pure_pgan_v6.toml`).
 - `eval_summary.json` — Combined audited zero-leakage holdouts, 5-suite Arena, and live NVIDIA NOCA VM metrics.
 - `assets/demo.mp4`, `assets/demo_poster.png`, `assets/eval_stability.png` — Release demo video, poster, and 40k-step stability plot.
