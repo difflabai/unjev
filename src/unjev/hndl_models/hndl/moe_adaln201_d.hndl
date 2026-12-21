@@ -1,0 +1,42 @@
+# unjev/sm HNDL MoE Candidate 3 — Critic Conditioning Backbone (DiT AdaLN-Zero(h_ans) MoE, 4 Layers)
+# Strictly detached from candidate action dual tangents -> fwAD-exact (< 1e-10).
+# Every Attention and SwiGLU-MoE block is modulated via adaln_zero(h, cond) driven by h_ans.
+# Sequence: [ans_tok(1), spatial_15x9_folded_2x2(135), txt(64)] = 200 tokens, width D=${d_cond}.
+# Input ports:  tokens[B, 200, D]:float32, mask[B, 200]:bool, cond[B, D]:float32
+# Output port:  out[B, 200, D]:float32
+
+h = tokens
+
+# Block 0
+b0_n1, b0_g1 = adaln_zero(h, cond, gate=True, name="b0_adaln1")
+b0_att = masked_attention(b0_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b0_attn")
+h = add(h, mul(b0_att, b0_g1), name="b0_attn_res")
+b0_n2, b0_g2 = adaln_zero(h, cond, gate=True, name="b0_adaln2")
+b0_moe = moe(b0_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b0_moe")
+h = add(h, mul(b0_moe, b0_g2), name="b0_moe_res")
+
+# Block 1
+b1_n1, b1_g1 = adaln_zero(h, cond, gate=True, name="b1_adaln1")
+b1_att = masked_attention(b1_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b1_attn")
+h = add(h, mul(b1_att, b1_g1), name="b1_attn_res")
+b1_n2, b1_g2 = adaln_zero(h, cond, gate=True, name="b1_adaln2")
+b1_moe = moe(b1_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b1_moe")
+h = add(h, mul(b1_moe, b1_g2), name="b1_moe_res")
+
+# Block 2
+b2_n1, b2_g1 = adaln_zero(h, cond, gate=True, name="b2_adaln1")
+b2_att = masked_attention(b2_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b2_attn")
+h = add(h, mul(b2_att, b2_g1), name="b2_attn_res")
+b2_n2, b2_g2 = adaln_zero(h, cond, gate=True, name="b2_adaln2")
+b2_moe = moe(b2_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b2_moe")
+h = add(h, mul(b2_moe, b2_g2), name="b2_moe_res")
+
+# Block 3
+b3_n1, b3_g1 = adaln_zero(h, cond, gate=True, name="b3_adaln1")
+b3_att = masked_attention(b3_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b3_attn")
+h = add(h, mul(b3_att, b3_g1), name="b3_attn_res")
+b3_n2, b3_g2 = adaln_zero(h, cond, gate=True, name="b3_adaln2")
+b3_moe = moe(b3_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b3_moe")
+h = add(h, mul(b3_moe, b3_g2), name="b3_moe_res")
+
+out = adaln_zero(h, cond, gate=False, name="final_adaln")

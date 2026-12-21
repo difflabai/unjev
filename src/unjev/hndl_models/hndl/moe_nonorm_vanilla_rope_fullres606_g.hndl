@@ -1,0 +1,37 @@
+# unjev/sm Iter 5 — Vanilla Unmasked 1D-RoPE Pure NoNorm GELU-MoE Generator Backbone (FullRes-606/610, 4 Layers)
+# Follows HyperGAN canonical CIFAR NoNorm-MoE pattern with 1D RoPE (`rope=True`): plain unmasked `attention(h, ...)`
+# hitting FlashAttention SDPA fast path, STRICTLY ZERO norms (no layer_norm, rms_norm, qk_norm="none"), linear-growth
+# GELU Shared FFN + sigmoid-routed MLP-GELU MoE (bounded (0,1) gates, zero aux loss).
+# Sequence: [z_tok(1), ans_tok(1), hist(0|4), spatial_30x18(540), txt(64)] = 606 or 610 tokens, width D=${d_model}.
+# Input port:   tokens[B, T, D]:float32  (NO mask port — padded slots use learned zero-norm <PAD> embeddings)
+# Output port:  out[B, T, D]:float32
+
+h = tokens
+
+# Block 0
+b0_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b0_attn")
+h = add(h, b0_att, name="b0_attn_res")
+b0_sh = feed_forward(h, ${shared_ffn}, activation="gelu", dropout=0.0, name="b0_shared_ffn")
+b0_moe = moe(h, experts=${experts}, hidden=${routed_ffn}, top_k=${top_k}, expert_kind="mlp", activation="gelu", scoring="sigmoid", name="b0_moe_ffn")
+h = add(h, add(b0_sh, b0_moe, name="b0_ffn_sum"), name="b0_ffn_res")
+
+# Block 1
+b1_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b1_attn")
+h = add(h, b1_att, name="b1_attn_res")
+b1_sh = feed_forward(h, ${shared_ffn}, activation="gelu", dropout=0.0, name="b1_shared_ffn")
+b1_moe = moe(h, experts=${experts}, hidden=${routed_ffn}, top_k=${top_k}, expert_kind="mlp", activation="gelu", scoring="sigmoid", name="b1_moe_ffn")
+h = add(h, add(b1_sh, b1_moe, name="b1_ffn_sum"), name="b1_ffn_res")
+
+# Block 2
+b2_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b2_attn")
+h = add(h, b2_att, name="b2_attn_res")
+b2_sh = feed_forward(h, ${shared_ffn}, activation="gelu", dropout=0.0, name="b2_shared_ffn")
+b2_moe = moe(h, experts=${experts}, hidden=${routed_ffn}, top_k=${top_k}, expert_kind="mlp", activation="gelu", scoring="sigmoid", name="b2_moe_ffn")
+h = add(h, add(b2_sh, b2_moe, name="b2_ffn_sum"), name="b2_ffn_res")
+
+# Block 3
+b3_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b3_attn")
+h = add(h, b3_att, name="b3_attn_res")
+b3_sh = feed_forward(h, ${shared_ffn}, activation="gelu", dropout=0.0, name="b3_shared_ffn")
+b3_moe = moe(h, experts=${experts}, hidden=${routed_ffn}, top_k=${top_k}, expert_kind="mlp", activation="gelu", scoring="sigmoid", name="b3_moe_ffn")
+out = add(h, add(b3_sh, b3_moe, name="b3_ffn_sum"), name="b3_ffn_res")

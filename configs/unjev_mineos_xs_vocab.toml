@@ -1,0 +1,158 @@
+# MineOS xs Computer-Use Agent — Vocab Text-Head Ablation (D_action=70)
+# ParticleGAN (unified_v20) + Frozen Jev-Vision-0.8B on cuda:1
+# Run headless + view live in HyperGAN Web Observatory (port 8766):
+#   hypergan train configs/unjev_mineos_xs_vocab.toml \
+#     --run-dir runs/mineos-xs-vocab-v2 -d 1 --no-server
+format = "hypergan-model/1"
+name = "unjev-mineos-xs-vocab"
+description = "MineOS click-and-type computer-use agent (bounded 65-way vocab text_head ablation) trained with ParticleGAN (unified_v20) on frozen IntelligenceLab/Jev-Vision-0.8B 384x384 features."
+defaults = "particlegan:unified_v20"
+
+[data]
+factory = "unjev.hypergan_bridge:MineOSHyperGANData"
+args = { root = "data/unjev/xs", split = "train", sampling = "random", text_head = "vocab", preview_size = 256, include_real_image = true, include_wrong_action = true, include_alt_modes = true, render_real_limit = 8, hard_negatives = true, balanced_sampling = true, group_multimode_states = true, type_target_prob = 0.29 }
+
+[prior]
+kind = "particles"
+z_dim = 32
+num_particles = 4096
+initialization_seed = 2
+
+# Zero-overhead singleton safetensors feature lookup (takes only row_id; GPU-resident)
+[networks.jev_features]
+role = "auxiliary"
+trainable = false
+inputs = { row_id = "batch.row_id" }
+module = "unjev.vlm.cache_lookup:JevFeatureLookup"
+args = { cache_dir = "data/unjev/xs/cache", split = "auto", resident_on_cuda = true, resident_on_cpu = false, verify_sha256 = true }
+
+# Conditional ParticleGAN Generator: G(z, h_ans, h_vis_grid, h_txt, txt_mask) -> [B, 70] action
+[networks.generator]
+role = "generator"
+inputs = { z = "latent", h_ans = "jev_features.h_ans", h_vis_grid = "jev_features.h_vis_grid", h_txt = "jev_features.h_txt", txt_mask = "jev_features.txt_mask" }
+module = "unjev.models:UnjevGenerator"
+args = { z_dim = 32, vlm_dim = 1024, d_model = 256, num_heads = 4, grid_size = 12, max_txt_len = 32, text_head = "vocab", gate_unused = true }
+
+# fwAD-safe Conditional Critic with Multi-Scale Gaussian Spatial Cursor Readout + Token-Level Vocab Verifier
+[networks.discriminator]
+role = "critic"
+inputs = { candidate = "candidate", h_ans = "jev_features.h_ans", h_vis_grid = "jev_features.h_vis_grid", h_txt = "jev_features.h_txt", txt_mask = "jev_features.txt_mask" }
+module = "unjev.models:UnjevCritic"
+args = { vlm_dim = 1024, d_cond = 192, d_trunk = 384, d_text = 128, num_heads = 4, grid_size = 12, max_txt_len = 32, text_head = "vocab", sigma_local = 0.08, sigma_nbhd = 0.25 }
+
+# --- Zero-overhead Observatory [sampling] preview components (skipped during train steps) ---
+[networks.preview_pred]
+role = "auxiliary"
+trainable = false
+inputs = { action = "generator", row_id = "batch.row_id" }
+module = "unjev.hypergan_bridge:ActionOverlayPreview"
+args = { root = "data/unjev/xs", text_head = "vocab", preview_size = 256, unscale_gated_xy = true }
+
+[networks.cloud_latents]
+role = "auxiliary"
+trainable = false
+inputs = { latent = "latent" }
+module = "unjev.hypergan_bridge:ParticleCloudLatents"
+args = { num_particles = 16, seed = 10001 }
+
+[networks.gen_cloud]
+role = "auxiliary"
+reuse = "generator"
+inputs = { z = "cloud_latents", h_ans = "jev_features.h_ans", h_vis_grid = "jev_features.h_vis_grid", h_txt = "jev_features.h_txt", txt_mask = "jev_features.txt_mask" }
+
+[networks.preview_cloud]
+role = "auxiliary"
+trainable = false
+inputs = { action = "generator", cloud_actions = "gen_cloud", row_id = "batch.row_id" }
+module = "unjev.hypergan_bridge:ParticleCloudPreview"
+args = { root = "data/unjev/xs", text_head = "vocab", preview_size = 256, unscale_gated_xy = true }
+
+# Primary adversarial objective: real action vs generated action with conditional fwAD R1
+[[losses]]
+type = "adversarial"
+critic = "discriminator"
+weight = 1.0
+penalty = 1.0
+real = "batch.action"
+fake = "generator"
+
+# Matching-aware D-only hard-negative mismatch objective
+[[losses]]
+type = "adversarial"
+id = "mismatch"
+critic = "discriminator"
+critic_weight = 0.5
+generator_weight = 0.0
+penalty = 0.0
+real = "batch.action"
+fake = "batch.wrong_action"
+
+[[losses]]
+type = "prior"
+
+[train]
+steps = 5000
+batch_size = 64
+seed = 0
+device = "cuda:1"
+precision = "float32"
+initialization = "deterministic_orthogonal"
+ema = 0.995
+phase_draws = "shared"
+data_rng_device = "cpu"
+data_seed_offset = 2
+prior_seed_offset = 3
+
+[train.backend]
+deterministic_algorithms = false
+cudnn_deterministic = false
+cudnn_benchmark = true
+matmul_allow_tf32 = true
+cudnn_allow_tf32 = true
+
+[run]
+checkpoint_every = 250
+preview_every = 250
+progress_every = 25
+
+[checkpoints]
+keep_last = 3
+keep_every = 1000
+keep_best = { metric = "mineos_val.exact_step_match", mode = "max", count = 2 }
+export_bundle = "on_eval"
+
+[sampling]
+count = 6
+seed = 10000
+output = "preview_pred"
+comparison = [
+  { label = "GT Overlay", binding = "batch.real" },
+  { label = "Agent Pred", binding = "preview_pred" },
+  { label = "16-Particle Cloud", binding = "preview_cloud" },
+]
+
+[metrics]
+preset = "standard"
+every_steps = 10
+
+[evaluations.mineos_val]
+factory = "unjev.hypergan_bridge:MineOSValEvaluator"
+output = "generator"
+inputs = { generated = "generated", reference = "reference" }
+every = 250
+timeout = 600
+on_error = "fail"
+on_busy = "skip"
+device = "cuda:1"
+samples = 992
+batch_size = 64
+seed = 34002
+
+[evaluations.mineos_val.args]
+root = "data/unjev/xs"
+text_head = "vocab"
+unscale_gated_xy = true
+
+[evaluations.mineos_val.data]
+factory = "unjev.hypergan_bridge:MineOSHyperGANData"
+args = { root = "data/unjev/xs", split = "val", sampling = "sequential", text_head = "vocab", preview_size = 256, include_real_image = false, include_wrong_action = false, include_alt_modes = false }

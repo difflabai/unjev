@@ -1,0 +1,32 @@
+# unjev/md Strict Single-Stream B=1 50-Step Smoke Config
+# Verifies end-to-end strict single-stream `batch_size = 1` training, functional episode memory threading,
+# checkpoint/resume, preview (`count = 1`), and `sm_val` evaluation on `unjev/md`.
+format = "hypergan-model/1"
+extends = "unjev_md_9b_bakeoff_stream_memory_5k.toml"
+name = "unjev-md-9b-bakeoff-stream-b1-smoke"
+description = "50-step strict single-stream B=1 smoke config verifying HyperGAN-ParticleStream + UnjevEpisodeMemoryModule + sampling='episode_stream' at batch_size=1 on unjev/md."
+
+[train]
+steps = 50
+batch_size = 1
+
+[data.args]
+# Render 1 frame (3x192x320 = 184,320 > 65,536) so HyperGAN preview_budget enters image_only mode cleanly at count=1.
+render_real_limit = 1
+
+[run]
+checkpoint_every = 25
+preview_every = 25
+progress_every = 10
+
+[checkpoints]
+keep_last = 2
+keep_every = 25
+
+[sampling]
+count = 1
+
+[evaluations.sm_val]
+every = 50
+samples = 64
+batch_size = 16

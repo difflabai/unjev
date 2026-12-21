@@ -1,0 +1,28 @@
+# unjev/md <=5k-Step Head-to-Head Bakeoff — Control (Standard HyperGAN unified_v20, i.i.d. B=64)
+# Apples-to-apples 5,000-step baseline derived directly from `unjev_md_9b_holo_fullres610_pure_pgan_v6.toml`:
+#   - Engine: built-in `particlegan` (`ReferenceTrainer`, `unified_v20`, pure 2-loss ParticleGAN).
+#   - Data: i.i.d. uniform random sampling (`sampling = "random"`, `balanced_sampling = false`, 100% ESS) on `train_v4`.
+#   - Architecture: FullRes-610/609 (`stream_context_dim = 0`, 6-action with WAIT, H=4 history).
+#   - Evaluation: `sm_val` on `val_v4` every 500 steps + checkpoints kept every 1,000 steps.
+format = "hypergan-model/1"
+extends = "unjev_md_9b_holo_fullres610_pure_pgan_v6.toml"
+name = "unjev-md-9b-bakeoff-hypergan-5k"
+description = "5k-step Bakeoff Control: standard HyperGAN unified_v20, i.i.d. uniform random sampling (B=64), FullRes-610/609 (no extra memory token), on Holo-3.1-9B QKV-960 train_v4/val_v4."
+
+[train]
+steps = 5000
+batch_size = 64
+
+[run]
+checkpoint_every = 500
+preview_every = 500
+progress_every = 25
+
+[checkpoints]
+keep_last = 3
+keep_every = 1000
+keep_best = false
+export_bundle = "on_eval"
+
+[evaluations.sm_val]
+every = 500

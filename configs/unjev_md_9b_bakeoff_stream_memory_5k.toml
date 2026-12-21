@@ -1,0 +1,38 @@
+# unjev/md <=5k-Step Head-to-Head Bakeoff — Arm B (Stream Regime + Functional Episode Memory)
+# Clean 1-variable ablation vs Arm A (`unjev_md_9b_bakeoff_stream_regime_5k.toml`):
+#   - Adds `UnjevEpisodeMemoryModule` (`FunctionalCausalStateMemory`, `obs_dim=128`, `context_dim=256`,
+#     zero norms, zero mutable module buffers) projecting `(h_ans, prev_actions[:, 0])` and threading
+#     detached packed `mem_state[B, state_dim]` step-by-step across full multi-step episodes up to length 34.
+#   - Injects `stream_context = "memory.context"` (`stream_context_dim = 256`) as a learned zero-norm token
+#     into FullRes-610 G (+ 16-particle preview cloud) and FullRes-609 D (fwAD-exact).
+#   - Schedule & Eval: identical 5,000 steps, `B = 64`, `sm_val` every 500 steps, checkpoints every 1,000 steps.
+format = "hypergan-model/1"
+extends = "unjev_md_9b_bakeoff_stream_regime_5k.toml"
+name = "unjev-md-9b-bakeoff-stream-memory-5k"
+description = "5k-step Bakeoff Arm B (Stream + Functional Episode Memory): HyperGAN-ParticleStream engine (stateful_unified_v20, online_predict=true), parallel-episode streaming (B=64), UnjevEpisodeMemoryModule (FunctionalCausalStateMemory, obs_dim=128, context_dim=256) threaded across multi-step episodes up to len 34 into FullRes-610/609 (stream_context_dim=256), on Holo-3.1-9B QKV-960 train_v4/val_v4."
+
+[engine.args]
+memory_component = "memory"
+mem_state_key = "mem_state"
+
+[networks.memory]
+role = "auxiliary"
+trainable = true
+inputs = { h_ans = "jev_features.h_ans", prev_actions = "batch.prev_actions", prev_mask = "batch.prev_mask", batch = "batch" }
+module = "unjev.hndl_models:UnjevEpisodeMemoryModule"
+args = { ans_dim = 4096, num_action_types = 6, obs_dim = 128, context_dim = 256, memory_kind = "causal_state", decay = 0.90, write_lr = 0.35, use_prev_action = true, vlm_input_softcap = 3.0, obs_softcap = 3.0 }
+
+[networks.generator.inputs]
+stream_context = "memory.context"
+
+[networks.generator.args]
+stream_context_dim = 256
+
+[networks.discriminator.inputs]
+stream_context = "memory.context"
+
+[networks.discriminator.args]
+stream_context_dim = 256
+
+[networks.gen_cloud.inputs]
+stream_context = "memory.context"

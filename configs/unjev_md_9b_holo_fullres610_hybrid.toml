@@ -1,0 +1,163 @@
+# unjev/md Iter 5A — Holo-3.1-9B FullRes-610 Hybrid-Memory (LN-G raw Q@K + Pure-NoNorm-D + H=4 History)
+# Pure ParticleGAN (unified_v20, zero supervised aux loss) upgraded from Iter 4C 70.7% Champion:
+#   - Backbone: Hcompany/Holo-3.1-9B (Apache-2.0, D=4096, attn_channels=128, 30x18 Q@K @ 960x576)
+#   - Generator: 610-token FullRes-606 + 4 ActionHistoryEncoder tokens (exact 2D Fourier xy + span-pooled
+#     typed text + recency), raw 1/2.65 global Q@K scaling, backward-compatible with empty prev_mask.
+#   - Critic: 609-token Pure-NoNorm Shared-GELU + Sigmoid-MoE (strictly ZERO norm layers, including
+#     zero-norm ActionHistoryEncoder) + fwAD-exact Gaussian scroll-match (sigma=0.25, fixes ±1.0 saturation).
+#   - Data: data/unjev/md (94,021 train + 3,074 horizon-stratified val, 20% anti-loop hard negatives).
+#   - Target runtime: Colab GPU (`device = "cuda"`; use batch_size=32 on 22GB GPUs).
+format = "hypergan-model/1"
+name = "unjev-md-9b-holo-fullres610-hybrid"
+description = "Iter 5A: Pure ParticleGAN (unified_v20) FullRes-610 Hybrid-Memory (LN-G raw 1/2.65 Q@K + Pure-NoNorm-D + 4-step ActionHistory + Gaussian scroll match + 20% anti-loop negs) on Hcompany/Holo-3.1-9B QKV-960."
+defaults = "particlegan:unified_v20"
+
+[data]
+factory = "unjev.sm_bridge:SmHyperGANData"
+args = { root = "data/unjev/md", split = "train", sampling = "random", preview_width = 320, preview_height = 192, include_real_image = true, include_wrong_action = true, include_alt_modes = true, render_real_limit = 0, hard_negatives = true, balanced_sampling = true, group_multimode_states = true, click_local_neg_prob = 0.55, click_local_r_min = 0.08, click_local_r_max = 0.50, balanced_cross_neg = false, history_len = 4, anti_loop_neg_prob = 0.20 }
+
+[prior]
+kind = "particles"
+z_dim = 32
+num_particles = 4096
+initialization_seed = 2
+
+[networks.jev_features]
+role = "auxiliary"
+trainable = false
+inputs = { row_id = "batch.row_id" }
+module = "unjev.vlm.qkv_encoder:JevQKVLookup"
+args = { cache_dir = "data/unjev/md/cache", tag = "holo9b_qkv960", split = "auto", resident_on_cuda = false, resident_on_cpu = false, verify_sha256 = true }
+
+[networks.generator]
+role = "generator"
+inputs = { z = "latent", attn_grid = "jev_features.attn_grid", h_vis_grid = "jev_features.h_vis_grid", h_txt = "jev_features.h_txt", txt_mask = "jev_features.txt_mask", h_ans = "jev_features.h_ans", prev_actions = "batch.prev_actions", prev_mask = "batch.prev_mask" }
+module = "unjev.hndl_models:UnjevSmHndlFullRes610Generator"
+args = { z_dim = 32, attn_channels = 128, vis_dim = 4096, txt_dim = 4096, ans_dim = 4096, d_model = 256, num_heads = 8, num_experts = 8, moe_hidden = 512, moe_top_k = 2, attn_grid_h = 18, attn_grid_w = 30, vis_grid_h = 9, vis_grid_w = 15, max_txt_len = 64, num_pos_freqs = 8, attn_feature_mode = "nonorm_global", attn_global_rms = 2.65, history_len = 4, ptr_scale = 3.0, refine_max = 0.10, gate_unused = true }
+
+[networks.discriminator]
+role = "critic"
+inputs = { candidate = "candidate", attn_grid = "jev_features.attn_grid", h_vis_grid = "jev_features.h_vis_grid", h_txt = "jev_features.h_txt", txt_mask = "jev_features.txt_mask", h_ans = "jev_features.h_ans", prev_actions = "batch.prev_actions", prev_mask = "batch.prev_mask" }
+module = "unjev.hndl_models:UnjevSmHndlNoNormFullRes609Critic"
+args = { attn_channels = 128, vis_dim = 4096, txt_dim = 4096, ans_dim = 4096, d_cond = 192, d_trunk = 384, num_heads = 6, shared_ffn = 256, routed_ffn = 256, num_experts = 6, moe_top_k = 2, attn_grid_h = 18, attn_grid_w = 30, vis_grid_h = 9, vis_grid_w = 15, max_txt_len = 64, sigma_fine = 0.045, sigma_mid = 0.11, sigma_nbhd = 0.26, num_pos_freqs = 8, attn_global_rms = 2.65, emb_init_std = 0.2, use_direct_type = true, type_direct_scale = 0.5, click_direct_scale = 1.5, span_direct_scale = 0.8, key_direct_scale = 1.0, scroll_direct_scale = 1.0, scroll_match_mode = "gaussian", scroll_sigma = 0.25, history_len = 4 }
+
+[networks.preview_gt]
+role = "auxiliary"
+trainable = false
+inputs = { row_id = "batch.row_id" }
+module = "unjev.sm_bridge:SmGtOverlayPreview"
+args = { root = "data/unjev/md", preview_width = 320, preview_height = 192 }
+
+[networks.preview_pred]
+role = "auxiliary"
+trainable = false
+inputs = { action = "generator", row_id = "batch.row_id", txt_mask = "jev_features.txt_mask" }
+module = "unjev.sm_bridge:SmActionOverlayPreview"
+args = { root = "data/unjev/md", preview_width = 320, preview_height = 192, unscale_gated_xy = true }
+
+[networks.cloud_latents]
+role = "auxiliary"
+trainable = false
+inputs = { latent = "latent" }
+module = "unjev.hypergan_bridge:ParticleCloudLatents"
+args = { num_particles = 16, seed = 10001 }
+
+[networks.gen_cloud]
+role = "auxiliary"
+reuse = "generator"
+inputs = { z = "cloud_latents", attn_grid = "jev_features.attn_grid", h_vis_grid = "jev_features.h_vis_grid", h_txt = "jev_features.h_txt", txt_mask = "jev_features.txt_mask", h_ans = "jev_features.h_ans", prev_actions = "batch.prev_actions", prev_mask = "batch.prev_mask" }
+
+[networks.preview_cloud]
+role = "auxiliary"
+trainable = false
+inputs = { action = "generator", cloud_actions = "gen_cloud", row_id = "batch.row_id", txt_mask = "jev_features.txt_mask" }
+module = "unjev.sm_bridge:SmParticleCloudPreview"
+args = { root = "data/unjev/md", preview_width = 320, preview_height = 192, unscale_gated_xy = true }
+
+[[losses]]
+type = "adversarial"
+critic = "discriminator"
+weight = 1.0
+penalty = 1.0
+real = "batch.action"
+fake = "generator"
+
+[[losses]]
+type = "adversarial"
+id = "mismatch"
+critic = "discriminator"
+critic_weight = 0.5
+generator_weight = 0.0
+penalty = 0.0
+real = "batch.action"
+fake = "batch.wrong_action"
+
+[[losses]]
+type = "prior"
+
+[train]
+steps = 20000
+batch_size = 64
+seed = 0
+device = "cuda"
+precision = "bf16_channels_last"
+initialization = "constructor"
+ema = 0.995
+phase_draws = "shared"
+data_rng_device = "cpu"
+data_seed_offset = 2
+prior_seed_offset = 3
+
+[train.backend]
+deterministic_algorithms = false
+cudnn_deterministic = false
+cudnn_benchmark = true
+matmul_allow_tf32 = true
+cudnn_allow_tf32 = true
+
+[run]
+checkpoint_every = 250
+preview_every = 250
+progress_every = 25
+
+[checkpoints]
+keep_last = 3
+keep_every = 2000
+keep_best = false
+export_bundle = "on_eval"
+
+[sampling]
+count = 6
+seed = 10000
+output = "preview_pred"
+comparison = [
+  { label = "GT Overlay", binding = "preview_gt" },
+  { label = "Agent Pred", binding = "preview_pred" },
+  { label = "16-Particle Cloud", binding = "preview_cloud" },
+]
+
+[metrics]
+preset = "standard"
+every_steps = 10
+
+[evaluations.sm_val]
+factory = "unjev.sm_bridge:SmValEvaluator"
+output = "generator"
+inputs = { generated = "generated", reference = "reference" }
+every = 250
+timeout = 900
+on_error = "fail"
+on_busy = "skip"
+device = "cuda"
+samples = 3074
+batch_size = 32
+seed = 34002
+
+[evaluations.sm_val.args]
+root = "data/unjev/md"
+unscale_gated_xy = true
+report_horizon_buckets = true
+
+[evaluations.sm_val.data]
+factory = "unjev.sm_bridge:SmHyperGANData"
+args = { root = "data/unjev/md", split = "val", sampling = "sequential", preview_width = 320, preview_height = 192, include_real_image = false, include_wrong_action = false, include_alt_modes = false, history_len = 4 }

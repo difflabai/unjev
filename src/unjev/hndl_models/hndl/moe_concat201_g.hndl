@@ -1,0 +1,57 @@
+# unjev/sm HNDL MoE Candidate 1 — Generator Backbone (Concat-201, 6-Layer SwiGLU MoE Transformer)
+# Sequence: [z_tok(1), ans_tok(1), spatial_15x9_folded_2x2(135), txt(64)] = 201 tokens, width D=${d_model}.
+# Input ports:  tokens[B, 201, D]:float32, mask[B, 201]:bool
+# Output port:  out[B, 201, D]:float32
+# Every block uses pad-masked multi-head self-attention (qk_norm="layer_norm") + sparse SwiGLU MoE.
+
+h = tokens
+
+# Block 0
+b0_n1 = layer_norm(h, name="b0_norm1")
+b0_att = masked_attention(b0_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b0_attn")
+h = add(h, b0_att, name="b0_attn_res")
+b0_n2 = layer_norm(h, name="b0_norm2")
+b0_moe = moe(b0_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b0_moe")
+h = add(h, b0_moe, name="b0_moe_res")
+
+# Block 1
+b1_n1 = layer_norm(h, name="b1_norm1")
+b1_att = masked_attention(b1_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b1_attn")
+h = add(h, b1_att, name="b1_attn_res")
+b1_n2 = layer_norm(h, name="b1_norm2")
+b1_moe = moe(b1_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b1_moe")
+h = add(h, b1_moe, name="b1_moe_res")
+
+# Block 2
+b2_n1 = layer_norm(h, name="b2_norm1")
+b2_att = masked_attention(b2_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b2_attn")
+h = add(h, b2_att, name="b2_attn_res")
+b2_n2 = layer_norm(h, name="b2_norm2")
+b2_moe = moe(b2_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b2_moe")
+h = add(h, b2_moe, name="b2_moe_res")
+
+# Block 3
+b3_n1 = layer_norm(h, name="b3_norm1")
+b3_att = masked_attention(b3_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b3_attn")
+h = add(h, b3_att, name="b3_attn_res")
+b3_n2 = layer_norm(h, name="b3_norm2")
+b3_moe = moe(b3_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b3_moe")
+h = add(h, b3_moe, name="b3_moe_res")
+
+# Block 4
+b4_n1 = layer_norm(h, name="b4_norm1")
+b4_att = masked_attention(b4_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b4_attn")
+h = add(h, b4_att, name="b4_attn_res")
+b4_n2 = layer_norm(h, name="b4_norm2")
+b4_moe = moe(b4_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b4_moe")
+h = add(h, b4_moe, name="b4_moe_res")
+
+# Block 5
+b5_n1 = layer_norm(h, name="b5_norm1")
+b5_att = masked_attention(b5_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b5_attn")
+h = add(h, b5_att, name="b5_attn_res")
+b5_n2 = layer_norm(h, name="b5_norm2")
+b5_moe = moe(b5_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b5_moe")
+h = add(h, b5_moe, name="b5_moe_res")
+
+out = layer_norm(h, name="final_norm")

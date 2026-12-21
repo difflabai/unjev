@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unjev"
+version = "0.1.0"
+description = "Pure-GAN computer-use agent proof-of-concept: zero-norm autobalancing MoE transformer policy & critic trained with ParticleGAN on frozen VLM attention maps, with standalone NVIDIA NOCA VM and generalization arena support."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [
+    { name = "Differential AI Lab" },
+]
+requires-python = ">=3.11"
+keywords = [
+    "computer-use",
+    "gui-agent",
+    "particlegan",
+    "hypergan",
+    "hndl",
+    "moe",
+    "zero-norm",
+    "nvidia-noca",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "hndl>=0.19.1",
+    "huggingface-hub>=0.30",
+    "hypergan>=2.6.0,<3",
+    "numpy",
+    "particlegan>=0.18.1",
+    "pillow",
+    "safetensors",
+    "torch",
+    "transformers",
+]
+
+[project.optional-dependencies]
+arena = [
+    "playwright",
+    "python-chess",
+    "pyarrow",
+]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[project.urls]
+Homepage = "https://github.com/difflabai/unjev"
+Repository = "https://github.com/difflabai/unjev"
+Issues = "https://github.com/difflabai/unjev/issues"
+Model = "https://huggingface.co/difflabai/unjev-poc"
+Dataset = "https://huggingface.co/datasets/martyn/unjev-md-qkv-cache"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

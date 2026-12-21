@@ -1,0 +1,27 @@
+# unjev/sm Iter 5 — CIFAR-Aligned Pure Dense 1D-RoPE Zero-Norm Critic Conditioning Backbone (FullRes-605/609, 3 Layers)
+# Follows HyperGAN canonical CIFAR NoNorm dense `nonorm_block` with 1D RoPE (`rope=True`): plain unmasked
+# `attention(h, ...)` hitting FlashAttention SDPA fast path + single dense `feed_forward(h, ${ffn_dim}, activation="gelu", dropout=0.0)`
+# (mlp_ratio=3, ZERO MoE/routers, ZERO norms, ZERO attention mask, fwAD-exact < 1e-10!).
+# Sequence: [ans_tok(1), hist(0|4), spatial_30x18(540), txt(64)] = 605 or 609 tokens, width D=${d_cond}.
+# Input port:   tokens[B, T, D]:float32  (NO mask port — padded slots use learned zero-norm <PAD> embeddings)
+# Output port:  out[B, T, D]:float32
+
+h = tokens
+
+# Block 0
+b0_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b0_attn")
+h = add(h, b0_att, name="b0_attn_res")
+b0_ffn = feed_forward(h, ${ffn_dim}, activation="gelu", dropout=0.0, name="b0_ffn")
+h = add(h, b0_ffn, name="b0_ffn_res")
+
+# Block 1
+b1_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b1_attn")
+h = add(h, b1_att, name="b1_attn_res")
+b1_ffn = feed_forward(h, ${ffn_dim}, activation="gelu", dropout=0.0, name="b1_ffn")
+h = add(h, b1_ffn, name="b1_ffn_res")
+
+# Block 2
+b2_att = attention(h, heads=${heads}, dropout=0.0, bias=True, qk_norm="none", rope=True, name="b2_attn")
+h = add(h, b2_att, name="b2_attn_res")
+b2_ffn = feed_forward(h, ${ffn_dim}, activation="gelu", dropout=0.0, name="b2_ffn")
+out = add(h, b2_ffn, name="b2_ffn_res")

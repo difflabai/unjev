@@ -1,0 +1,29 @@
+# unjev/md <=5k-Step Head-to-Head Bakeoff — Arm A (Stream Regime, Identical FullRes-610/609 G/D)
+# Clean 1-variable ablation vs Control (`unjev_md_9b_bakeoff_hypergan_5k.toml`):
+#   - Engine: `HyperGAN-ParticleStream` (`particlestream` plugin, `stateful_unified_v20`, `online_predict = true`).
+#   - Data: chronological parallel-episode streaming (`sampling = "episode_stream"`, `B = 64` concurrent episode
+#     slots; uniform shuffled episode queue preserves exact 100% uniform steady-state row frequency vs Control).
+#   - Architecture: IDENTICAL FullRes-610/609 G/D (`stream_context_dim = 0`, zero extra parameters or memory token).
+#   - Schedule & Eval: identical 5,000 steps, `B = 64`, `sm_val` every 500 steps, checkpoints every 1,000 steps.
+format = "hypergan-model/1"
+extends = "unjev_md_9b_bakeoff_hypergan_5k.toml"
+name = "unjev-md-9b-bakeoff-stream-regime-5k"
+description = "5k-step Bakeoff Arm A (Stream Regime): HyperGAN-ParticleStream engine (stateful_unified_v20, online_predict=true), parallel-episode streaming (sampling='episode_stream', B=64), identical FullRes-610/609 G/D (zero extra memory token), on Holo-3.1-9B QKV-960 train_v4/val_v4."
+defaults = "particlestream:stateful_unified_v20"
+
+[engine]
+name = "particlestream"
+
+[engine.args]
+stream_recipe = "stateful_unified_v20"
+prior_manipulator = "none"
+target_key = "action"
+episode_reset_key = "episode_reset"
+episode_id_key = "episode_id"
+online_predict = true
+online_predict_use_ema = false
+sync_prior_stats = "merge"
+all_gather_prior_stats = true
+
+[data.args]
+sampling = "episode_stream"

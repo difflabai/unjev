@@ -1,0 +1,87 @@
+unjev
+Copyright 2026 Differential AI Lab (https://github.com/difflabai/unjev)
+
+This product includes software developed by Differential AI Lab (difflabai)
+and builds upon or integrates the following open-source projects, models, and
+datasets. All upstream notices and license terms remain in effect.
+
+===============================================================================
+Third-Party Software & VM Controller Integration
+===============================================================================
+
+- NVIDIA NOCA (NVIDIA-Labs Open Computer Agent)
+  https://github.com/NVIDIA/NOCA
+  Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  License: Apache License 2.0 (see NVIDIA/NOCA LICENSE and NOTICE)
+  Usage: Standalone target VM controller integration (computer_controller and
+  terminal_controller binaries fetched in containers/noca-vm/Containerfile and
+  driven via src/unjev/vm_env/).
+
+- HyperGAN
+  https://github.com/HyperGAN/HyperGAN
+  Copyright (c) 2016 255BITS
+  License: MIT License
+
+- ParticleGAN
+  https://github.com/HyperGAN/ParticleGAN
+  Copyright (c) 2025-2026 Martyn Garcia
+  License: MIT License
+
+- HNDL
+  https://github.com/HyperGAN/HNDL
+  Copyright (c) 2026 HNDL contributors
+  License: MIT License
+
+===============================================================================
+Frozen Vision-Language Backbones & Tokenizers
+===============================================================================
+
+- Hcompany/Holo-3.1-9B (and Holo-3.1 model family)
+  https://huggingface.co/Hcompany/Holo-3.1-9B
+  Developed by H Company; derived from Qwen 3.5 (Alibaba Cloud, Apache-2.0).
+  License: Apache License 2.0
+
+- OmniJev/OneJev1.6 (0.8B / 4B / 9B)
+  https://huggingface.co/OmniJev/OneJev1.6-9B
+  https://github.com/OmniJev/OneJev
+  Derived from Qwen 3.5 (Alibaba Cloud, Apache-2.0).
+  License: Apache License 2.0
+
+===============================================================================
+Upstream Training & Evaluation Datasets
+===============================================================================
+
+- OS-Atlas (OS-Copilot/OS-Atlas-data)
+  https://huggingface.co/datasets/OS-Copilot/OS-Atlas-data
+  https://github.com/OS-Copilot/OS-Atlas
+  License: Apache License 2.0
+
+- Aria-UI (Aria-UI/Aria-UI_Data)
+  https://huggingface.co/datasets/Aria-UI/Aria-UI_Data
+  https://github.com/AriaUI/Aria-UI
+  License: Apache License 2.0
+
+- GUIAct (yiye2023/GUIAct)
+  https://huggingface.co/datasets/yiye2023/GUIAct
+  License: Apache License 2.0
+
+- Aguvis (xlangai/aguvis-stage2)
+  https://huggingface.co/datasets/xlangai/aguvis-stage2
+  https://github.com/xlang-ai/aguvis
+  License: Apache License 2.0
+
+- ScreenSpot-v2 (OS-Copilot/ScreenSpot-v2; zero-shot evaluation holdout only)
+  https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2
+  License: Apache License 2.0
+
+- OmniAct (Writer/omniact; evaluation holdout)
+  https://huggingface.co/datasets/Writer/omniact
+  License: MIT License
+
+- UI-Vision (ServiceNow/ui-vision; zero-shot evaluation holdout only)
+  https://huggingface.co/datasets/ServiceNow/ui-vision
+  License: MIT License
+
+- Precomputed QKV-960 Feature Cache (martyn/unjev-md-qkv-cache)
+  https://huggingface.co/datasets/martyn/unjev-md-qkv-cache
+  License: Apache License 2.0

@@ -1,0 +1,41 @@
+# unjev/sm HNDL MoE Candidate 2 — Generator Backbone (FullRes-606, 4-Layer SwiGLU MoE Transformer)
+# Zero spatial folding before attention: full 30x18 (540) visual+Q@K tokens attend jointly with text + z + h_ans.
+# Sequence: [z_tok(1), ans_tok(1), spatial_30x18(540), txt(64)] = 606 tokens, width D=${d_model}.
+# Input ports:  tokens[B, 606, D]:float32, mask[B, 606]:bool
+# Output port:  out[B, 606, D]:float32
+
+h = tokens
+
+# Block 0
+b0_n1 = layer_norm(h, name="b0_norm1")
+b0_att = masked_attention(b0_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b0_attn")
+h = add(h, b0_att, name="b0_attn_res")
+b0_n2 = layer_norm(h, name="b0_norm2")
+b0_moe = moe(b0_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b0_moe")
+h = add(h, b0_moe, name="b0_moe_res")
+
+# Block 1
+b1_n1 = layer_norm(h, name="b1_norm1")
+b1_att = masked_attention(b1_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b1_attn")
+h = add(h, b1_att, name="b1_attn_res")
+b1_n2 = layer_norm(h, name="b1_norm2")
+b1_moe = moe(b1_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b1_moe")
+h = add(h, b1_moe, name="b1_moe_res")
+
+# Block 2
+b2_n1 = layer_norm(h, name="b2_norm1")
+b2_att = masked_attention(b2_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b2_attn")
+h = add(h, b2_att, name="b2_attn_res")
+b2_n2 = layer_norm(h, name="b2_norm2")
+b2_moe = moe(b2_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b2_moe")
+h = add(h, b2_moe, name="b2_moe_res")
+
+# Block 3
+b3_n1 = layer_norm(h, name="b3_norm1")
+b3_att = masked_attention(b3_n1, mask, heads=${heads}, qk_norm="layer_norm", name="b3_attn")
+h = add(h, b3_att, name="b3_attn_res")
+b3_n2 = layer_norm(h, name="b3_norm2")
+b3_moe = moe(b3_n2, experts=${experts}, hidden=${hidden}, top_k=${top_k}, expert_kind="swiglu", bias=False, name="b3_moe")
+h = add(h, b3_moe, name="b3_moe_res")
+
+out = layer_norm(h, name="final_norm")
