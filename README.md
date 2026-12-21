@@ -3,11 +3,12 @@
 [![Blog Post](https://img.shields.io/badge/Blog-Training_Unjev_with_a_Federated_GAN-FF6B35.svg)](https://difflab.ai/news/unjev-federated-gan/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Hugging Face Model](https://img.shields.io/badge/Hugging_Face-difflabai%2Funjev--poc-yellow.svg)](https://huggingface.co/difflabai/unjev-poc)
+[![Interactive Space](https://img.shields.io/badge/HF_Space-difflabai%2Funjev--poc--demo-10B981.svg)](https://huggingface.co/spaces/difflabai/unjev-poc-demo)
 [![Training Cache](https://img.shields.io/badge/Dataset-martyn%2Funjev--md--qkv--cache-green.svg)](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache)
 [![NVIDIA NOCA](https://img.shields.io/badge/VM_Layer-NVIDIA_NOCA-76B900.svg)](https://github.com/NVIDIA/NOCA)
 [![HNDL](https://img.shields.io/badge/Architecture_DSL-HNDL_(MIT)-8A2BE2.svg)](https://github.com/HyperGAN/HNDL)
 
-**Read the blog post:** [**Training Unjev to use a computer with a federated GAN**](https://difflab.ai/news/unjev-federated-gan/) · **Model Weights:** [`difflabai/unjev-poc`](https://huggingface.co/difflabai/unjev-poc) · **Training Cache:** [`martyn/unjev-md-qkv-cache`](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache)
+**Read the blog post:** [**Training Unjev to use a computer with a federated GAN**](https://difflab.ai/news/unjev-federated-gan/) · **Interactive Space:** [`difflabai/unjev-poc-demo`](https://huggingface.co/spaces/difflabai/unjev-poc-demo) · **Model Weights:** [`difflabai/unjev-poc`](https://huggingface.co/difflabai/unjev-poc) · **Training Cache:** [`martyn/unjev-md-qkv-cache`](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache)
 
 > [!WARNING]
 > **Research Proof of Concept (POC) — Not for Production Use.**
