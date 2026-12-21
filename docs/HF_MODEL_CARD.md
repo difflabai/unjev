@@ -28,16 +28,16 @@ datasets:
 
 # `difflabai/unjev-poc` — Ultratiny Pure-GAN Computer-Use Policy (`FullRes-610/609`)
 
+**Read the blog post:** [**Training Unjev to use a computer with a federated GAN**](https://difflab.ai/news/unjev-federated-gan/) · **Code Repository:** [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev) · **Public QKV Training Cache:** [`martyn/unjev-md-qkv-cache`](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache) · **Base Frozen VLM:** [`Hcompany/Holo-3.1-9B`](https://huggingface.co/Hcompany/Holo-3.1-9B)
+
 > **Research Proof of Concept (POC) — Not for Production Use.**
-> `difflabai/unjev-poc` (`wait-v6 @ step 40,000`) is an open-source Apache-2.0 research checkpoint demonstrating that a **`19.43M`-parameter**, strictly normalization-free pure GAN trained with **zero RL rewards** and **zero supervised action loss** can drive unseen web apps, zero-shot games, and a live Linux desktop VM via [NVIDIA NOCA](https://github.com/NVIDIA/NOCA) at `~5 actions/second` on a single GPU. It is an early POC with explicit architectural and dataset limits documented below.
+> `difflabai/unjev-poc` (`wait-v6 @ step 40,000`) is an open-source Apache-2.0 research checkpoint demonstrating that a **`19.43M`-parameter**, strictly normalization-free pure GAN trained with **zero RL rewards** and **zero supervised action loss** can drive unseen web apps, zero-shot games, and a live Linux desktop VM via [NVIDIA NOCA](https://github.com/NVIDIA/NOCA) at `~5 actions/second` end-to-end — where **`86%–97%` (`169.3 ms`) is the frozen 9B VLM encoder** and **our `19.43M` policy head runs in `5.34 ms` (`187 FPS`) at `K=1` and `28.38 ms` (`35.2 FPS`) at `K=16 argmax D`**. It is an early POC with explicit architectural and dataset limits documented below.
 >
 > **Safety Notice:** Run live computer-use evaluations **strictly inside the isolated NVIDIA NOCA VM container** (`scripts/launch_noca_vm.sh`) — **never** connect `unjev` to a host desktop or any session with logged-in accounts, credentials, or personal files. The disposable NOCA container exports `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` (with `WEBKIT_DISABLE_DMABUF_RENDERER=1`) strictly so Epiphany (WebKitGTK 2.44+) renders under software TigerVNC in rootless Podman; this setting is container-only dev/POC hygiene.
 
 <video controls playsinline preload="metadata" poster="https://huggingface.co/difflabai/unjev-poc/resolve/main/assets/demo_poster.png" width="100%">
   <source src="https://huggingface.co/difflabai/unjev-poc/resolve/main/assets/demo.mp4" type="video/mp4">
 </video>
-
-**Code Repository:** [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev) · **Public QKV Training Cache:** [`martyn/unjev-md-qkv-cache`](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache) · **Base Frozen VLM:** [`Hcompany/Holo-3.1-9B`](https://huggingface.co/Hcompany/Holo-3.1-9B)
 
 ---
 
@@ -47,7 +47,7 @@ datasets:
 
 - **Single-Pass Vision-Action Grounding:** Extracts frozen cross-modal QKV attention maps (`18×30 = 540` `attn_grid`, `9×15` `h_vis_grid`, `h_txt`, `h_ans`) in one BF16 forward pass of [`Hcompany/Holo-3.1-9B`](https://huggingface.co/Hcompany/Holo-3.1-9B) (`lm_head` dropped -> `~15.6 GiB` VRAM, zero autoregressive decoding).
 - **Pure 2-Loss ParticleGAN (`unified_v20`):** Trained exclusively with `adversarial` (`weight=1.0, penalty=1.0`) + `prior` losses — **zero supervised cross-entropy/L1/MSE action loss**, **zero RL**, and **strictly zero normalization layers** anywhere in G or D (`0` LayerNorm, RMSNorm, BatchNorm, QK-Norm, or AdaLN).
-- **Live Inference Speed:** **`5.51 FPS` (`181.4 ms/step`)** at `K=1` and **`4.91 FPS` (`203.7 ms/step`)** at `K=16 argmax D` on a single RTX A6000 (`960×576` native input).
+- **Fast `19.43M` Policy & Critic Head (`187 FPS` `K=1` / `35.2 FPS` `K=16 argmax D`):** On a single RTX A6000 (`960×576`), our `11.90M` Generator runs in **`5.34 ms` (`187.2 FPS`)** at `K=1`, our `7.53M` Critic scores all 16 candidates in **`3.32 ms` (`300.9 FPS`)**, and combined `K=16 argmax D` G+D takes **`28.38 ms` (`35.2 FPS`; `24.12 ms` / `41.5 FPS` BF16; `19.77 ms` / `50.6 FPS` single-batch `chunk=16`)**. End-to-end live throughput is **`~5 FPS`** (`174.6–181.4 ms` `K=1`, `197.6–203.7 ms` `K=16`), with **`85.6%–96.9%` (`169.3 ms`)** spent inside the frozen `Holo-3.1-9B` VLM encoder.
 
 ### Bundle Contents
 - `model.pt` (`86.4 MB`, `86,430,987 B`) — EMA-only Generator (`11,898,385` params) + Critic D (`7,527,809` params) + Particle Prior (`2,097,152` params) with scrubbed portable config metadata.
@@ -210,6 +210,8 @@ out = add(h, b2_ffn, name="b2_ffn_res")
 | **Functional Episode Memory (`UnjevEpisodeMemoryModule`)** | No (`stream_context_dim = 0`, `0` extra params). | **Yes** (`src/unjev/hndl_models/stream_memory.py`, `+608,256` zero-norm params, `stream_context_dim = 256`) backed by ParticleStream's pure-functional `FunctionalCausalStateMemory` / `FunctionalFastWeightMemory`; auto-loaded and episode-threaded by `ArenaAgent`. |
 | **GAIL / Adversarial Imitation Learning** | **Offline adversarial imitation** via pure 2-loss ParticleGAN (`G(s, z) -> a` vs `D(s, a)`, zero BC loss, zero online RL rollouts; `prior_manipulator = "none"`). | Direct-gradient offline cousin of [Ho & Ermon (2016) GAIL](https://arxiv.org/abs/1606.03476); explicit stateful GAIL prior modulation (`VectorGAILConditionalPrior`, `particlestream:gail_core`) is available in [`ParticleStream`](https://github.com/HyperGAN/ParticleStream) + [`HyperGAN-ParticleStream`](https://github.com/HyperGAN/HyperGAN-ParticleStream). |
 
+> **Federated GAN & ParticleStream Writeup:** For the full deep dive on sequence-ordered episode streaming (`+4.20 pts` mean `K=16D` across all 6 offline tests with zero extra parameters) and 2-GPU federated async-sync training (`2.00×` throughput, `ρ = 0.9779`, `1.03 pp` max drawdown), read [**Training Unjev to use a computer with a federated GAN**](https://difflab.ai/news/unjev-federated-gan/) alongside [`docs/PARTICLESTREAM_BAKEOFF.md`](https://github.com/difflabai/unjev/blob/main/docs/PARTICLESTREAM_BAKEOFF.md).
+
 ---
 
 ## Smooth Training Stability
@@ -242,7 +244,21 @@ Across **`160` evenly spaced `val_v4` (`n = 4,469`) evaluations** from `step 250
 | **Arena: Chrome Dino** | **Zero-shot** | `3 eps` | — | **`66.7%` win (2/3)** | — | Max `4` cacti, score `850` (avg `630`), `28.3%` `WAIT` |
 | **Arena: Minesweeper** | **Zero-shot** | `10 eps` | — | `0%` win (`0%` mines hit) | — | `1.67%` avg cleared, `0/10` mines hit |
 | **Arena: Solitaire / Chess / Unseen Web** | **Zero-shot** | `3 / 4 / 5 eps` | — | `62.5%` legal / `<400` Elo / `35.6%` legal | — | Visual grounding without game rules or checkout planning yet |
-| **Throughput (`960×576`, RTX A6000)** | Eager BF16 | `B=1` | **`5.51 FPS`** (`181.4 ms`) | **`4.91 FPS`** (`203.7 ms`) | — | Single GPU |
+| **Throughput (`960×576`, RTX A6000)** | End-to-end (`VLM + Head`) | `B=1` | **`5.51 FPS`** (`181.4 ms`) | **`4.91 FPS`** (`203.7 ms`) | — | **`86%–97%`** is frozen 9B VLM (`169.3 ms`); our `19.43M` head runs at **`187 FPS` (`K=1`) / `35.2 FPS` (`K=16D`)** (see below) |
+
+### Latency Breakdown: Frozen 9B VLM vs Our `19.43M` ParticleGAN Head
+Nearly all of the `~200 ms` (`~5 FPS`) end-to-end step time comes from the frozen 9B VLM encoder — **our `19.43M` ParticleGAN policy + critic head itself runs in `5.34 ms` (`187.2 FPS`) at `K=1` and `28.38 ms` (`35.2 FPS`) at `K=16 argmax D`** (direct side-by-side CUDA-event timing on RTX A6000, `B=1`, `960×576`, eager `torch.inference_mode()` matching `ArenaAgent`):
+
+| Stage (`B=1`, `960×576`, RTX A6000) | Mean Latency | Throughput | Share (`K=1`) | Share (`K=16D`) | Notes |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **Frozen VLM (`Hcompany/Holo-3.1-9B`, 1-pass QKV, BF16)** | **`169.3 ms`** | `5.91 FPS` | **`96.9%`** | **`85.6%`** | Single forward pass, `lm_head` dropped (eager PyTorch, no `causal_conv1d`) |
+| **Our Generator Head (`11.90M`, `K=1`, FP32)** | **`5.34 ms`** | **`187.2 FPS`** | **`3.1%`** | — | Isolated 200-iter microbench: `5.78 ms` FP32 / `5.80 ms` BF16 |
+| **Our Generator Head (`11.90M`, `K=16`, `chunk=4`, FP32)** | `25.05 ms` | `39.9 FPS` | — | `12.7%` | `16.45 ms` (`60.8 FPS`) w/ single-batch `chunk=16`; `20.75 ms` BF16 (`chunk=4`) |
+| **Our Critic Reranker (`7.53M`, `K=16 argmax D`, FP32)** | **`3.32 ms`** | **`300.9 FPS`** | — | **`1.7%`** | Scores all 16 particles + `argmax D` (`3.20 ms` FP32 / `3.23 ms` BF16 isolated) |
+| **Our Full Head (`19.43M` G+D, `K=16 argmax D`, FP32)** | **`28.38 ms`** | **`35.2 FPS`** | — | **`14.4%`** | **`24.12 ms` (`41.5 FPS`)** pure BF16; **`19.77 ms` (`50.6 FPS`)** FP32 w/ `chunk=16` |
+| **End-to-End Live (`VLM + Head`, `K=1` / `K=16D`)** | `174.6 ms` / `197.6 ms` | `5.73` / `5.06 FPS` | `100%` | `100%` | Audited `eval_sm_holdout.py` suite: `181.4 ms` (`5.51 FPS`) / `203.7 ms` (`4.91 FPS`) |
+
+Swapping the frozen 9B VLM for a lighter or compiled encoder directly unlocks our ParticleGAN head's **`35–187 FPS`** speed.
 
 ### Honest Live NVIDIA NOCA VM Findings
 Tested live on our standalone Ubuntu 24.04 Xfce4 + Epiphany NOCA `v0.0.1` container (`--post-action-delay 0.3 --clear-before-type`, `K=16 argmax D`, `0` rejected actions, `~200 ms/step`):

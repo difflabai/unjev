@@ -40,7 +40,19 @@ This table summarizes exact compatibility between **already-trained `unjev` chec
 | `runs/unjev-md-9b-holo-fullres610-moonshot-wait-v6` | `Hcompany/Holo-3.1-9B` + `FullRes-610/609` (Pure Zero-Norm Moonshot, 40k) | 6-action (`D=143`) | `H=4` action-only | `val_v4` `69.14%` (`K=16D`, `66.46%` in-loop); `screenspot_v2=65.02%` (**`desktop=65.27%`**, `web=57.44%`); `guiact_test=45.73%`; `omniact_test=34.19%` (`desktop=28.64%`); `ui_vision=9.65%` |
 | `runs/unjev-sm-4b-hndl-fullres606-hybrid` | `OmniJev/OneJev1.6-4B` + `FullRes-606` Hybrid (`iter-4c`, 4.5k) | Legacy 5-action (no `wait`, `D=142`) | `H=0` | `sm_val=70.70%`; `screenspot_v2=68.08%`; live Chromium `76.5%` strict |
 
-Measured `B=1` eager latency on an RTX A6000 (`960x576`): **`~181–215 ms/step` (`4.7–5.5 FPS`)** for `9B`, **`~131–160 ms/step` (`6.3–7.6 FPS`)** for `4B` — well matched to NOCA's synchronous turn-based HTTP loop.
+Measured `B=1` eager end-to-end latency on an RTX A6000 (`960x576`): **`~175–204 ms/step` (`4.9–5.7 FPS`)** for `9B`, **`~131–160 ms/step` (`6.3–7.6 FPS`)** for `4B` — well matched to NOCA's synchronous turn-based HTTP loop.
+
+**Where the time goes (`9B` `difflabai/unjev-poc`, direct CUDA-event split on RTX A6000, `B=1`, `960x576`, eager `inference_mode`):**
+
+| Component | Mean Latency | Throughput | Share (`K=1`) | Share (`K=16D`) |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen VLM (`Hcompany/Holo-3.1-9B`, 1-pass QKV, BF16) | **`169.3 ms`** | `5.91 FPS` | **`96.9%`** | **`85.6%`** |
+| Our `11.90M` Generator Head (`K=1`, FP32) | **`5.34 ms`** | **`187.2 FPS`** | **`3.1%`** | — |
+| Our `7.53M` Critic Reranker (`K=16 argmax D`, FP32) | **`3.32 ms`** | **`300.9 FPS`** | — | **`1.7%`** |
+| Our `19.43M` Combined G+D Head (`K=16 argmax D`, FP32) | **`28.38 ms`** *(BF16: `24.12 ms`; `chunk=16`: `19.77 ms`)* | **`35.2 FPS`** *(`41.5` / `50.6 FPS`)* | — | **`14.4%`** |
+| End-to-End Live (`VLM + Head`, `K=1` / `K=16D`) | `174.6 ms` / `197.6 ms` *(eval suite: `181.4` / `203.7 ms`)* | `5.73` / `5.06 FPS` *(`5.51` / `4.91 FPS`)* | `100%` | `100%` |
+
+Almost all (`85.6%–96.9%`) of the ~200 ms step time is spent in the frozen 9B VLM encoder; our `19.43M` ParticleGAN policy + critic head runs at **`187 FPS` (`K=1`)** and **`35–51 FPS` (`K=16 argmax D`)**.
 
 ### What Works Out of the Box Today (via `NocaVMEnv`)
 1. **Native `960x576` Zero-Downscale Display (Recommended Default):**
