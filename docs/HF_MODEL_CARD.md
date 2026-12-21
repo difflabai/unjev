@@ -57,6 +57,8 @@ datasets:
 - `assets/demo.mp4`, `assets/demo_poster.png`, `assets/eval_stability.png` — Release demo video, poster, and 40k-step stability plot.
 - `LICENSE` & `NOTICE` — Apache-2.0 license and third-party attributions.
 
+> **Compute sponsorship:** We’re looking for GPU credits for the next Unjev run: train on multi-step desktop tasks, then measure how often it finishes whole workflows on apps it hasn’t seen. Reach out at [martyn@difflab.ai](mailto:martyn@difflab.ai?subject=Unjev%20compute%20sponsorship).
+
 ---
 
 ## Quickstart (3 Commands on a Live NVIDIA NOCA VM)
@@ -288,7 +290,7 @@ Tested live on our standalone Ubuntu 24.04 Xfce4 + Epiphany NOCA `v0.0.1` contai
 
 ## Contributing, Compute Sponsorship & Citation
 
-We welcome open-source contributors and **compute sponsors / research partners** to help train the next-generation pure-GAN desktop agent on multi-step NOCA VM trajectories, expanded action spaces (right/double-click, drag, hotkeys, generative typing), higher-resolution displays, and long-horizon functional episode memory! Join us at [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev).
+We welcome open-source contributors and **compute sponsors / research partners** to help train the next-generation pure-GAN desktop agent on multi-step NOCA VM trajectories, expanded action spaces (right/double-click, drag, hotkeys, generative typing), higher-resolution displays, and long-horizon functional episode memory! Join us at [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev) or reach out for compute sponsorship at [martyn@difflab.ai](mailto:martyn@difflab.ai?subject=Unjev%20compute%20sponsorship).
 
 **License:** Apache-2.0 (see `LICENSE` and `NOTICE`).
 

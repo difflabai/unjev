@@ -38,6 +38,9 @@
 - **Smooth, Monotonic Adversarial Training:** Across `160` validation evaluations over `40,000` constant-LR steps (`4,000` train logs, `0` NaNs/Infs), `val_v4` exact step match climbs smoothly from **`6.44% -> 66.46%`** (Spearman **`ρ = 0.9723`**, max drawdown `3.00 pp`; **`69.14%`** at `K=16 argmax D`).
 - **Open-Source End-to-End:** Apache-2.0 code & weights, public `138.5 GB` Apache-2.0 QKV cache ([`martyn/unjev-md-qkv-cache`](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache)), and 100% Apache-2.0 / MIT upstream datasets and dependencies.
 
+> [!NOTE]
+> **Compute sponsorship:** We’re looking for GPU credits for the next Unjev run: train on multi-step desktop tasks, then measure how often it finishes whole workflows on apps it hasn’t seen. Reach out at [martyn@difflab.ai](mailto:martyn@difflab.ai?subject=Unjev%20compute%20sponsorship).
+
 ---
 
 ## Quickstart (Live NVIDIA NOCA VM in 3 Commands)
@@ -340,7 +343,7 @@ We are actively looking for research collaborators and GPU compute sponsors to h
 - **Higher-resolution desktop perception** (native `1080p` / zoom-crop attention grids to overcome the `32px` / `64px` dense-widget bottleneck on `UI-Vision`).
 - **Long-horizon functional episode memory** (`ParticleStream` `episode_stream` + `UnjevEpisodeMemoryModule` trained across multi-turn VM sessions).
 
-Open an issue or PR at [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev), or reach out via GitHub Discussions to collaborate on data collection, evals, or compute sponsorship.
+Open an issue or PR at [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev), or reach out at [martyn@difflab.ai](mailto:martyn@difflab.ai?subject=Unjev%20compute%20sponsorship) to collaborate on data collection, evals, or compute sponsorship.
 
 ---
 
