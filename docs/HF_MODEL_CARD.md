@@ -33,7 +33,9 @@ datasets:
 >
 > **Safety Notice:** Run live computer-use evaluations **strictly inside the isolated NVIDIA NOCA VM container** (`scripts/launch_noca_vm.sh`) — **never** connect `unjev` to a host desktop or any session with logged-in accounts, credentials, or personal files. The disposable NOCA container exports `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` (with `WEBKIT_DISABLE_DMABUF_RENDERER=1`) strictly so Epiphany (WebKitGTK 2.44+) renders under software TigerVNC in rootless Podman; this setting is container-only dev/POC hygiene.
 
-<video controls src="./assets/demo.mp4" poster="./assets/demo_poster.png" width="100%"></video>
+<video controls playsinline preload="metadata" poster="https://huggingface.co/difflabai/unjev-poc/resolve/main/assets/demo_poster.png" width="100%">
+  <source src="https://huggingface.co/difflabai/unjev-poc/resolve/main/assets/demo.mp4" type="video/mp4">
+</video>
 
 **Code Repository:** [`github.com/difflabai/unjev`](https://github.com/difflabai/unjev) · **Public QKV Training Cache:** [`martyn/unjev-md-qkv-cache`](https://huggingface.co/datasets/martyn/unjev-md-qkv-cache) · **Base Frozen VLM:** [`Hcompany/Holo-3.1-9B`](https://huggingface.co/Hcompany/Holo-3.1-9B)
 
