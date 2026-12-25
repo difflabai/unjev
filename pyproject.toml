@@ -49,8 +49,8 @@ dependencies = [
 
 [project.optional-dependencies]
 arena = [
+    "chess",
     "playwright",
-    "python-chess",
     "pyarrow",
 ]
 dev = [
