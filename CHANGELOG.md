@@ -35,6 +35,10 @@ All notable changes to `unjev` will be documented in this file.
 - **Tests**:
   - Added `tests/test_particlestream_bakeoff.py` verifying `episode_stream` (`B=1`, `B=8`, resume, sharding, federated reset, real `train_v4`), FullRes-610/609 `stream_context_dim` backward compatibility & `fwAD` exactness, `UnjevEpisodeMemoryModule` slot isolation & grads, `ArenaAgent`/`eval_sm_holdout`/`SmValEvaluator` episode memory threading, and all 4 bakeoff TOMLs.
 
+### Changed
+- The `arena` extra now depends on `chess` instead of `python-chess`, a frozen alias that only allows `chess` 1.x, so installs get `chess` 2.x. In an existing environment, run `pip uninstall python-chess` first.
+- Dropped the `low_cpu_mem_usage` argument from the QKV encoder's model loading; Transformers 5 ignores it.
+
 ### Fixed
 - Set `render_real_limit = 1` in `configs/unjev_md_9b_bakeoff_stream_b1_smoke.toml` so `B=1` `sampling.count=1` enters HyperGAN's `image_only` preview budget cleanly without a 65k non-image preview warning.
 - Updated stale config name assertion in `tests/test_hndl_models.py` for `configs/unjev_md_9b_holo_fullres610_pure_pgan.toml` (`v4`).

@@ -299,7 +299,6 @@ class JevQKVEncoder:
             "dtype": self.dtype,
             "attn_implementation": "sdpa",
             "local_files_only": self.local_files_only,
-            "low_cpu_mem_usage": True,
         }
         if self.device_map is not None:
             load_kwargs["device_map"] = self.device_map
